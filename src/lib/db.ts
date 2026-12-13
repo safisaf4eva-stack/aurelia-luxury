@@ -3,8 +3,7 @@ type SqlJsDatabase = any;
 type SqlValue = any;
 import path from 'path';
 import fs from 'fs';
-import { PRODUCTS_SEED, COLLECTIONS_SEED } from './catalog-seed';
-
+import { getSupabaseAdmin } from './supabase';
 const DATA_DIR = process.env.VERCEL ? '/tmp/aurelia-data' : path.join(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'aurelia.db');
 const WASM_PATH = path.join(process.cwd(), 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm');
@@ -40,8 +39,24 @@ export function formatProduct(row: ProductRow) {
 }
 
 class DbWrapper {
+const SYSTEM_BUCKET = 'aurelia-system';
+const REMOTE_DB_KEY = 'aurelia.db';
+let bucketEnsured = false;
+
+async function ensureSystemBucket(supabase: NonNullable<ReturnType<typeof getSupabaseAdmin>>) {
+  if (bucketEnsured) return;
+  try {
+    await supabase.storage.createBucket(SYSTEM_BUCKET, { public: false });
+  } catch {
+    // ignore if already exists
+  }
+  bucketEnsured = true;
+}
+
+class DbWrapper {
   private raw: SqlJsDatabase;
   private inTx = false;
+  private pendingSync: Promise<void> = Promise.resolve();
 
   constructor(raw: SqlJsDatabase) {
     this.raw = raw;
@@ -51,9 +66,28 @@ class DbWrapper {
     if (this.inTx) return;
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
     const data = this.raw.export();
-    fs.writeFileSync(DB_PATH, Buffer.from(data));
+    const buf = Buffer.from(data);
+    fs.writeFileSync(DB_PATH, buf);
+
+    const supabase = getSupabaseAdmin();
+    if (supabase && process.env.VERCEL) {
+      this.pendingSync = this.pendingSync.then(async () => {
+        try {
+          await ensureSystemBucket(supabase);
+          await supabase.storage.from(SYSTEM_BUCKET).upload(REMOTE_DB_KEY, buf, {
+            upsert: true,
+            contentType: 'application/octet-stream',
+          });
+        } catch (err) {
+          console.error('Supabase DB sync upload failed:', err);
+        }
+      });
+    }
   }
 
+  async flush() {
+    await this.pendingSync;
+  }
   exec(sql: string) {
     this.raw.run(sql);
     this.save();
@@ -130,21 +164,44 @@ class DbWrapper {
 }
 
 let dbPromise: Promise<DbWrapper> | null = null;
+let lastRemoteSync = 0;
 
 export async function getDb(): Promise<DbWrapper> {
-  if (dbPromise) return dbPromise;
+  const now = Date.now();
+  if (dbPromise && (!process.env.VERCEL || !getSupabaseAdmin() || now - lastRemoteSync < 2000)) {
+    return dbPromise;
+  }
   dbPromise = (async () => {
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-   const SQL = await initSqlJs({
+    const SQL = await initSqlJs({
       locateFile: (file: string) =>
         fs.existsSync(WASM_PATH)
           ? WASM_PATH
           : `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/${file}`,
     });
-    const fileBuf = fs.existsSync(DB_PATH) ? fs.readFileSync(DB_PATH) : null;
+
+    let fileBuf: Buffer | null = null;
+    const supabase = getSupabaseAdmin();
+    if (supabase && process.env.VERCEL) {
+      try {
+        await ensureSystemBucket(supabase);
+        const { data: blob, error } = await supabase.storage.from(SYSTEM_BUCKET).download(REMOTE_DB_KEY);
+        if (!error && blob) {
+          fileBuf = Buffer.from(await blob.arrayBuffer());
+          fs.writeFileSync(DB_PATH, fileBuf);
+        }
+      } catch (err) {
+        console.error('Supabase DB sync download failed:', err);
+      }
+      lastRemoteSync = Date.now();
+    }
+
+    if (!fileBuf && fs.existsSync(DB_PATH)) {
+      fileBuf = fs.readFileSync(DB_PATH);
+    }
+
     const raw = fileBuf ? new SQL.Database(fileBuf) : new SQL.Database();
     const db = new DbWrapper(raw);
-
     db.exec(`
       CREATE TABLE IF NOT EXISTS admins (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
