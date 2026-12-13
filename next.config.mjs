@@ -10,6 +10,9 @@ const nextConfig = {
   },
   experimental: {
     serverComponentsExternalPackages: ['sql.js', 'bcryptjs'],
+    outputFileTracingIncludes: {
+      '/*': ['./node_modules/sql.js/dist/sql-wasm.wasm'],
+    },
   },
   webpack: (config) => {
     config.resolve.alias['@'] = path.resolve(__dirname, 'src');
