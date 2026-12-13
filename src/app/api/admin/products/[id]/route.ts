@@ -66,6 +66,6 @@ export async function DELETE(
   const info = db.prepare('DELETE FROM products WHERE id = ?').run(id);
   if (info.changes === 0) {
     return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
-  }
+  }await db.flush();
   return NextResponse.json({ deleted: true, id });
 }
