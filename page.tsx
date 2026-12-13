@@ -1,212 +1,287 @@
-'use client';
-
-import React, { Suspense, useEffect, useState } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
-import { Search, SlidersHorizontal } from 'lucide-react';
-import { Product } from '@/context/StoreContext';
+import React from 'react';
+import Link from 'next/link';
+import { Sparkles, ShieldCheck, Truck, MessageCircle, Star, ArrowRight } from 'lucide-react';
+import { getDb, formatProduct, ProductRow } from '@/lib/db';
 import ProductCard from '@/components/ProductCard';
 
-const CATEGORIES = [
-  'All',
-  'Necklaces',
-  'Pendant sets',
-  'Earrings',
-  'Jhumkas',
-  'Rings',
-  'Bracelets',
-  'Bangles',
-  'Bridal sets',
-  'Pearl jewellery',
-  'Emerald jewellery',
-  'Diamond-look jewellery',
-  'Daily wear jewellery',
-  'Party wear jewellery',
-];
+export const dynamic = 'force-dynamic';
 
-function ShopContent() {
-  const searchParams = useSearchParams();
-  const router = useRouter();
+export default async function HomePage() {
+  const db = await getDb();
+  const heroBanner = db.prepare("SELECT * FROM banners WHERE slot = 'hero'").get() as
+    | { headline: string; subheadline: string; cta_text: string; cta_href: string }
+    | undefined;
+  const collections = db.prepare('SELECT * FROM collections ORDER BY sort_order ASC, id ASC').all() as Array<{
+    id: number;
+    slug: string;
+    name: string;
+    subtitle: string;
+    description: string;
+    image_url: string;
+  }>;
 
-  const initialCat = searchParams.get('category') || 'All';
-  const initialSearch = searchParams.get('search') || '';
-  const initialTag = searchParams.get('tag') || '';
-  const initialCollection = searchParams.get('collection') || '';
-
-  const [category, setCategory] = useState(initialCat);
-  const [search, setSearch] = useState(initialSearch);
-  const [tag, setTag] = useState(initialTag);
-  const [collection, setCollection] = useState(initialCollection);
-  const [sort, setSort] = useState('featured');
-  const [maxPrice, setMaxPrice] = useState(30000);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    setCategory(searchParams.get('category') || 'All');
-    setSearch(searchParams.get('search') || '');
-    setTag(searchParams.get('tag') || '');
-    setCollection(searchParams.get('collection') || '');
-  }, [searchParams]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    async function load() {
-      setLoading(true);
-      const qs = new URLSearchParams();
-      if (category && category !== 'All') qs.set('category', category);
-      if (search) qs.set('search', search);
-      if (tag) qs.set('tag', tag);
-      if (collection) qs.set('collection', collection);
-      if (sort) qs.set('sort', sort);
-      if (maxPrice < 30000) qs.set('maxPrice', String(maxPrice));
-
-      try {
-        const res = await fetch(`/api/products?${qs.toString()}`, { signal: controller.signal });
-        const data = await res.json();
-        setProducts(data.products || []);
-      } catch {
-        // aborted
-      } finally {
-        setLoading(false);
-      }
-    }
-    load();
-    return () => controller.abort();
-  }, [category, search, tag, collection, sort, maxPrice]);
-
-  const handleCategoryClick = (cat: string) => {
-    setCategory(cat);
-    setTag('');
-    setCollection('');
-    if (cat === 'All') {
-      router.push('/shop');
-    } else {
-      router.push(`/shop?category=${encodeURIComponent(cat)}`);
-    }
-  };
+  const bestSellers = (db.prepare('SELECT * FROM products WHERE is_best_seller = 1 ORDER BY id ASC LIMIT 8').all() as ProductRow[]).map(formatProduct);
+  const newArrivals = (db.prepare('SELECT * FROM products WHERE is_new_arrival = 1 ORDER BY id DESC LIMIT 8').all() as ProductRow[]).map(formatProduct);
+  const trending = (db.prepare('SELECT * FROM products WHERE is_trending = 1 ORDER BY id ASC LIMIT 4').all() as ProductRow[]).map(formatProduct);
+  const exclusive = (db.prepare('SELECT * FROM products WHERE is_exclusive = 1 ORDER BY id ASC LIMIT 4').all() as ProductRow[]).map(formatProduct);
+  const gallery = (db.prepare('SELECT id, name, image_url FROM products ORDER BY id DESC LIMIT 6').all() as Array<{ id: number; name: string; image_url: string }>);
 
   return (
-    <div className="container" style={{ padding: '42px 20px 72px' }}>
-      {/* Header */}
-      <div style={{ textAlign: 'center', marginBottom: 34 }}>
-        <div style={{ color: '#b68f22', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', marginBottom: 6 }}>
-          AURELIA LUXURY CATALOGUE
-        </div>
-        <h1 className="font-serif" style={{ fontSize: '2.6rem', color: '#042419', marginBottom: 8 }}>
-          {category !== 'All' ? category : tag === 'new-arrival' ? 'New Arrivals' : tag === 'best-seller' ? 'Best Sellers' : 'All Jewellery Creations'}
-        </h1>
-        <p style={{ color: '#5b6560', fontSize: '0.92rem' }}>
-          Showing {products.length} handcrafted pieces • Every piece photographed individually
-        </p>
-      </div>
+    <div>
+      {/* 1. HERO BANNER */}
+      <section className="bg-emerald-texture" style={{ position: 'relative', overflow: 'hidden', borderBottom: '2px solid #d4af37' }}>
+        <div className="container" style={{ padding: '72px 20px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', alignItems: 'center', gap: 48 }}>
+          <div className="animate-fade-up">
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 14px', border: '1px solid rgba(212,175,55,0.45)', borderRadius: 999, color: '#f3e5ab', fontSize: '0.75rem', letterSpacing: '0.14em', textTransform: 'uppercase', marginBottom: 20 }}>
+              <Sparkles size={14} color="#d4af37" /> Curated 80-Piece Boutique Collection
+            </div>
+            <h1 className="font-serif gold-gradient-text" style={{ fontSize: 'clamp(2.6rem, 5vw, 4.4rem)', fontWeight: 700, lineHeight: 1.08, marginBottom: 16 }}>
+              {heroBanner?.headline || 'AURELIA LUXURY'}
+            </h1>
+            <p className="font-serif" style={{ fontSize: 'clamp(1.35rem, 2.5vw, 1.9rem)', color: '#faf7f0', fontStyle: 'italic', marginBottom: 16 }}>
+              {heroBanner?.subheadline || 'Elegance Is an Art. Wear It Beautifully.'}
+            </p>
+            <p style={{ color: 'rgba(250,247,240,0.82)', fontSize: '0.98rem', maxWidth: 520, marginBottom: 30, lineHeight: 1.75 }}>
+              Where Elegance Meets Timeless Beauty. Discover emerald-inspired heirloom necklaces, handcrafted bridal suites, freshwater pearls, and luminous solitaire silhouettes.
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+              <Link href={heroBanner?.cta_href || '/shop'} className="btn-gold">
+                {heroBanner?.cta_text || 'SHOP NOW'} <ArrowRight size={16} />
+              </Link>
+              <Link href="/shop?category=Bridal%20sets" className="btn-outline-gold">
+                Bridal Collection
+              </Link>
+            </div>
+          </div>
 
-      {/* Search & Filter Controls */}
-      <div style={{
-        background: '#fff',
-        border: '1px solid rgba(212,175,55,0.3)',
-        borderRadius: 4,
-        padding: 18,
-        marginBottom: 26,
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-        gap: 14,
-        alignItems: 'center',
-      }}>
-        <div style={{ position: 'relative' }}>
-          <Search size={16} color="#b68f22" style={{ position: 'absolute', left: 12, top: 12 }} />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, stone, or style..."
-            style={{ width: '100%', padding: '10px 12px 10px 36px', border: '1px solid rgba(212,175,55,0.4)', borderRadius: 2, fontSize: '0.88rem' }}
-          />
+          {/* Official Logo Showcase */}
+          <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <div style={{
+              position: 'relative',
+              padding: 18,
+              borderRadius: '50%',
+              border: '1px solid rgba(212,175,55,0.45)',
+              background: 'radial-gradient(circle, rgba(212,175,55,0.14) 0%, rgba(2,22,15,0.6) 70%)',
+              boxShadow: '0 30px 70px rgba(0,0,0,0.5)',
+            }}>
+              <img
+                src="/images/aurelia-logo.png"
+                alt="Aurelia Luxury Official Emblem"
+                style={{
+                  width: 'min(340px, 72vw)',
+                  height: 'min(340px, 72vw)',
+                  objectFit: 'cover',
+                  borderRadius: '50%',
+                  border: '2px solid #d4af37',
+                }}
+              />
+            </div>
+          </div>
         </div>
+      </section>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <SlidersHorizontal size={16} color="#042419" />
-          <label style={{ fontSize: '0.82rem', color: '#042419', whiteSpace: 'nowrap' }}>
-            Max Price: <strong>₹{maxPrice.toLocaleString('en-IN')}</strong>
-          </label>
-          <input
-            type="range"
-            min={1000}
-            max={30000}
-            step={500}
-            value={maxPrice}
-            onChange={(e) => setMaxPrice(Number(e.target.value))}
-            style={{ flex: 1, accentColor: '#042419' }}
-          />
+      {/* Trust Strip */}
+      <section style={{ background: '#042419', borderBottom: '1px solid rgba(212,175,55,0.25)', padding: '18px 0' }}>
+        <div className="container" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 18, color: '#f3e5ab', fontSize: '0.84rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <ShieldCheck size={20} color="#d4af37" />
+            <span>Owner-Verified Prepaid UPI Security</span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Truck size={20} color="#d4af37" />
+            <span>Complimentary Insured Delivery &gt; ₹2,999</span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Sparkles size={20} color="#d4af37" />
+            <span>80 Unique Handpicked Jewellery Pieces</span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <MessageCircle size={20} color="#d4af37" />
+            <span>Dedicated WhatsApp Bridal Concierge</span>
+          </div>
         </div>
+      </section>
 
-        <div>
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value)}
-            style={{ width: '100%', padding: '10px 12px', border: '1px solid rgba(212,175,55,0.4)', borderRadius: 2, fontSize: '0.88rem', background: '#fff' }}
-          >
-            <option value="featured">Sort: Featured Curated</option>
-            <option value="price-asc">Price: Low to High</option>
-            <option value="price-desc">Price: High to Low</option>
-            <option value="newest">Newest Arrivals</option>
-          </select>
-        </div>
-      </div>
+      {/* 2. FEATURED COLLECTIONS */}
+      <section className="section-pad">
+        <div className="container">
+          <div style={{ textAlign: 'center', marginBottom: 42 }}>
+            <div style={{ color: '#b68f22', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', marginBottom: 8 }}>
+              CURATED ATELIERS
+            </div>
+            <h2 className="font-serif" style={{ fontSize: '2.4rem', color: '#042419' }}>Featured Collections</h2>
+          </div>
 
-      {/* Category Pills */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 30, justifyContent: 'center' }}>
-        {CATEGORIES.map((cat) => {
-          const active = category === cat && !tag && !collection;
-          return (
-            <button
-              key={cat}
-              onClick={() => handleCategoryClick(cat)}
-              style={{
-                padding: '7px 14px',
-                borderRadius: 999,
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                border: active ? '1px solid #d4af37' : '1px solid rgba(4,36,25,0.2)',
-                background: active ? '#042419' : '#fff',
-                color: active ? '#f3e5ab' : '#042419',
-              }}
-            >
-              {cat}
-            </button>
-          );
-        })}
-      </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 20 }}>
+            {collections.map((col) => (
+              <Link
+                key={col.slug}
+                href={`/shop?collection=${col.slug}`}
+                className="luxury-card"
+                style={{ position: 'relative', display: 'block', aspectRatio: '3 / 4' }}
+              >
+                <img src={col.image_url} alt={col.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <div style={{
+                  position: 'absolute',
+                  inset: 0,
+                  background: 'linear-gradient(to top, rgba(2,22,15,0.92) 0%, rgba(2,22,15,0.35) 55%, transparent 100%)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'flex-end',
+                  padding: 20,
+                  color: '#faf7f0',
+                }}>
+                  <span style={{ fontSize: '0.68rem', color: '#d4af37', letterSpacing: '0.14em', textTransform: 'uppercase', marginBottom: 4 }}>
+                    Collection
+                  </span>
+                  <h3 className="font-serif" style={{ fontSize: '1.35rem', color: '#f3e5ab', marginBottom: 4 }}>{col.name}</h3>
+                  <p style={{ fontSize: '0.78rem', color: 'rgba(250,247,240,0.8)' }}>{col.subtitle}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
 
-      {/* Grid */}
-      {loading ? (
-        <div className="grid-4">
-          {Array.from({ length: 8 }).map((_, idx) => (
-            <div key={idx} className="skeleton-shimmer" style={{ height: 380, borderRadius: 4 }} />
-          ))}
+      {/* 3. BEST SELLERS */}
+      <section className="section-pad" style={{ background: '#f2ece0', borderTop: '1px solid rgba(212,175,55,0.2)', borderBottom: '1px solid rgba(212,175,55,0.2)' }}>
+        <div className="container">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 34, flexWrap: 'wrap', gap: 14 }}>
+            <div>
+              <div style={{ color: '#b68f22', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', marginBottom: 6 }}>
+                MOST ADORED
+              </div>
+              <h2 className="font-serif" style={{ fontSize: '2.3rem', color: '#042419' }}>Best Sellers</h2>
+            </div>
+            <Link href="/shop?tag=best-seller" className="btn-outline-gold" style={{ color: '#042419', borderColor: '#042419' }}>
+              View All Best Sellers
+            </Link>
+          </div>
+          <div className="grid-4">
+            {bestSellers.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
         </div>
-      ) : products.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '60px 20px', background: '#fff', border: '1px solid rgba(212,175,55,0.3)', borderRadius: 4 }}>
-          <h3 className="font-serif" style={{ fontSize: '1.6rem', color: '#042419', marginBottom: 8 }}>No Pieces Match Your Filter</h3>
-          <p style={{ color: '#5b6560', marginBottom: 18 }}>Try clearing your search or widening the price range.</p>
-          <button onClick={() => { setCategory('All'); setSearch(''); setTag(''); setCollection(''); setMaxPrice(30000); }} className="btn-emerald">
-            Reset All Filters
-          </button>
+      </section>
+
+      {/* 4. NEW ARRIVALS */}
+      <section className="section-pad">
+        <div className="container">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 34, flexWrap: 'wrap', gap: 14 }}>
+            <div>
+              <div style={{ color: '#b68f22', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', marginBottom: 6 }}>
+                FRESH FROM THE STUDIO
+              </div>
+              <h2 className="font-serif" style={{ fontSize: '2.3rem', color: '#042419' }}>New Arrivals</h2>
+            </div>
+            <Link href="/shop?tag=new-arrival" className="btn-outline-gold" style={{ color: '#042419', borderColor: '#042419' }}>
+              Explore New Arrivals
+            </Link>
+          </div>
+          <div className="grid-4">
+            {newArrivals.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
         </div>
-      ) : (
-        <div className="grid-4">
-          {products.map((p) => (
-            <ProductCard key={p.id} product={p} />
-          ))}
+      </section>
+
+      {/* 5. TRENDING JEWELLERY & 6. EXCLUSIVE COLLECTIONS */}
+      <section className="section-pad bg-emerald-texture" style={{ color: '#faf7f0' }}>
+        <div className="container">
+          <div style={{ textAlign: 'center', marginBottom: 40 }}>
+            <div style={{ color: '#d4af37', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', marginBottom: 8 }}>
+              BOUTIQUE SPOTLIGHT
+            </div>
+            <h2 className="font-serif gold-gradient-text" style={{ fontSize: '2.4rem' }}>Trending Jewellery</h2>
+          </div>
+          <div className="grid-4" style={{ marginBottom: 68 }}>
+            {trending.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+
+          <div style={{ textAlign: 'center', marginBottom: 40 }}>
+            <div style={{ color: '#d4af37', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', marginBottom: 8 }}>
+              LIMITED ATELIER VAULT
+            </div>
+            <h2 className="font-serif gold-gradient-text" style={{ fontSize: '2.4rem' }}>Exclusive Collections</h2>
+          </div>
+          <div className="grid-4">
+            {exclusive.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
         </div>
-      )}
+      </section>
+
+      {/* 7. INSTAGRAM GALLERY */}
+      <section className="section-pad">
+        <div className="container">
+          <div style={{ textAlign: 'center', marginBottom: 34 }}>
+            <div style={{ color: '#b68f22', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', marginBottom: 6 }}>
+              @AURELIALUXURY.OFFICIAL
+            </div>
+            <h2 className="font-serif" style={{ fontSize: '2.3rem', color: '#042419' }}>Instagram Gallery</h2>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 14 }}>
+            {gallery.map((item) => (
+              <Link
+                key={item.id}
+                href={`/product/${item.id}`}
+                style={{ display: 'block', aspectRatio: '1 / 1', overflow: 'hidden', borderRadius: 4, border: '1px solid rgba(212,175,55,0.35)' }}
+              >
+                <img src={item.image_url} alt={item.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 8. CUSTOMER REVIEWS */}
+      <section className="section-pad" style={{ background: '#f2ece0', borderTop: '1px solid rgba(212,175,55,0.2)' }}>
+        <div className="container">
+          <div style={{ textAlign: 'center', marginBottom: 36 }}>
+            <div style={{ color: '#b68f22', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', marginBottom: 6 }}>
+              PATRON STORIES
+            </div>
+            <h2 className="font-serif" style={{ fontSize: '2.3rem', color: '#042419' }}>Customer Reviews</h2>
+          </div>
+          <div className="grid-3">
+            {[
+              {
+                name: 'Ananya Deshmukh',
+                city: 'Mumbai',
+                quote: 'The emerald choker arrived in a velvet box with impeccable detailing. UPI verification was confirmed within minutes on WhatsApp.',
+              },
+              {
+                name: 'Meera Krishnan',
+                city: 'Chennai',
+                quote: 'Wore the Bridal Maharani Jhumkas for my sister’s sangeet—lightweight, luminous finish, and looks truly regal in photographs.',
+              },
+              {
+                name: 'Rhea Kapoor',
+                city: 'New Delhi',
+                quote: 'Aurelia Luxury’s freshwater pearl strand is my new signature piece. Packaging, finish, and concierge support feel genuinely international.',
+              },
+            ].map((rev) => (
+              <div key={rev.name} style={{ background: '#fff', padding: 28, borderRadius: 4, border: '1px solid rgba(212,175,55,0.3)' }}>
+                <div style={{ display: 'flex', gap: 4, marginBottom: 12 }}>
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <Star key={s} size={15} color="#d4af37" fill="#d4af37" />
+                  ))}
+                </div>
+                <p style={{ fontSize: '0.92rem', color: '#141917', fontStyle: 'italic', marginBottom: 16, lineHeight: 1.7 }}>
+                  &ldquo;{rev.quote}&rdquo;
+                </p>
+                <div style={{ fontWeight: 700, color: '#042419', fontSize: '0.9rem' }}>{rev.name}</div>
+                <div style={{ fontSize: '0.76rem', color: '#5b6560' }}>Verified Buyer • {rev.city}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
     </div>
-  );
-}
-
-export default function ShopPage() {
-  return (
-    <Suspense fallback={<div className="container" style={{ padding: 60, textAlign: 'center' }}>Loading Aurelia Luxury Catalogue...</div>}>
-      <ShopContent />
-    </Suspense>
   );
 }

@@ -1,53 +1,60 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb } from '@/lib/db';
+import { getDb, formatProduct, ProductRow } from '@/lib/db';
 
-export async function POST(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function GET(request: NextRequest) {
   try {
-    const { utr_number } = await request.json();
-    const utr = String(utr_number || '').trim();
-    if (utr.length < 8 || utr.length > 40) {
-      return NextResponse.json(
-        { error: 'Please enter a valid 12-digit UPI UTR / Reference number (minimum 8 characters).' },
-        { status: 400 }
-      );
-    }
-
     const db = await getDb();
-    const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(params.id) as
-      | { id: string; payment_status: string }
-      | undefined;
+    const { searchParams } = new URL(request.url);
+    const category = searchParams.get('category')?.trim() || '';
+    const collection = searchParams.get('collection')?.trim() || '';
+    const search = searchParams.get('search')?.trim() || '';
+    const tag = searchParams.get('tag')?.trim() || '';
+    const sort = searchParams.get('sort')?.trim() || 'featured';
+    const minPrice = Number(searchParams.get('minPrice') || 0);
+    const maxPrice = Number(searchParams.get('maxPrice') || 0);
 
-    if (!order) {
-      return NextResponse.json({ error: 'Order not found.' }, { status: 404 });
+    const conditions: string[] = [];
+    const params: unknown[] = [];
+
+    if (category && category !== 'All') {
+      conditions.push('category = ?');
+      params.push(category);
+    }
+    if (collection) {
+      conditions.push('collection_slug = ?');
+      params.push(collection);
+    }
+    if (search) {
+      conditions.push('(name LIKE ? OR category LIKE ? OR description LIKE ?)');
+      const like = `%${search}%`;
+      params.push(like, like, like);
+    }
+    if (tag === 'best-seller') conditions.push('is_best_seller = 1');
+    if (tag === 'new-arrival') conditions.push('is_new_arrival = 1');
+    if (tag === 'trending') conditions.push('is_trending = 1');
+    if (tag === 'exclusive') conditions.push('is_exclusive = 1');
+    if (minPrice > 0) {
+      conditions.push('price_inr >= ?');
+      params.push(minPrice);
+    }
+    if (maxPrice > 0) {
+      conditions.push('price_inr <= ?');
+      params.push(maxPrice);
     }
 
-    if (order.payment_status === 'PAID') {
-      return NextResponse.json({ error: 'This order is already verified and paid.' }, { status: 400 });
-    }
+    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    let orderBy = 'ORDER BY is_exclusive DESC, is_best_seller DESC, id ASC';
+    if (sort === 'price-asc') orderBy = 'ORDER BY price_inr ASC, id ASC';
+    if (sort === 'price-desc') orderBy = 'ORDER BY price_inr DESC, id ASC';
+    if (sort === 'newest') orderBy = 'ORDER BY is_new_arrival DESC, id DESC';
 
-    // Security: NEVER auto-approve payment on customer-entered UTR.
-    // Strictly keep status as PAYMENT VERIFICATION PENDING until owner verifies.
-    db.prepare(`
-      UPDATE orders
-      SET utr_number = ?,
-          payment_status = 'PAYMENT VERIFICATION PENDING',
-          order_status = 'PAYMENT VERIFICATION PENDING'
-      WHERE id = ?
-    `).run(utr, params.id);
-
+    const rows = db.prepare(`SELECT * FROM products ${where} ${orderBy}`).all(...params) as ProductRow[];
     return NextResponse.json({
-      success: true,
-      order_id: params.id,
-      utr_number: utr,
-      payment_status: 'PAYMENT VERIFICATION PENDING',
-      order_status: 'PAYMENT VERIFICATION PENDING',
-      message: 'UTR reference submitted. Your order is awaiting owner payment verification.',
+      products: rows.map(formatProduct),
+      total: rows.length,
     });
   } catch (err) {
-    console.error('POST /api/orders/[id]/utr error:', err);
-    return NextResponse.json({ error: 'Failed to submit UTR reference.' }, { status: 500 });
+    console.error('GET /api/products error:', err);
+    return NextResponse.json({ error: 'Failed to load products' }, { status: 500 });
   }
 }
