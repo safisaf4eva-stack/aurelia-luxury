@@ -45,7 +45,7 @@ export async function PATCH(
         updated_at = datetime('now')
       WHERE id = @id
     `).run({ ...updated, id });
-
+await db.flush();
     const row = db.prepare('SELECT * FROM products WHERE id = ?').get(id) as ProductRow;
     return NextResponse.json({ product: formatProduct(row) });
   } catch (err) {
