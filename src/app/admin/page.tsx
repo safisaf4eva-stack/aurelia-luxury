@@ -133,21 +133,56 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const compressImage = (file: File): Promise<File> =>
+    new Promise((resolve) => {
+      if (file.size <= 900 * 1024) return resolve(file);
+      const img = new Image();
+      const objUrl = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(objUrl);
+        const maxDim = 1200;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return resolve(file);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(
+          (blob) => resolve(blob ? new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' }) : file),
+          'image/jpeg',
+          0.84
+        );
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        resolve(file);
+      };
+      img.src = objUrl;
+    });
+
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
     setUploadingImg(true);
-    const fd = new FormData();
-    fd.append('file', file);
-    const res = await fetch('/api/admin/upload', { method: 'POST', body: fd });
-    const data = await res.json();
-    setUploadingImg(false);
-    if (res.ok && data.url) {
-      setProdForm((prev) => ({ ...prev, image_url: data.url }));
-      setStatusMsg('Photograph uploaded successfully.');
+    try {
+      const file = await compressImage(rawFile);
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/admin/upload', { method: 'POST', body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.url) {
+        setProdForm((prev) => ({ ...prev, image_url: data.url }));
+        setStatusMsg('Photograph uploaded successfully.');
+      } else {
+        setStatusMsg(data.error || 'Photograph upload failed. Please try a smaller image.');
+      }
+    } catch {
+      setStatusMsg('Photograph upload failed. Please try again.');
+    } finally {
+      setUploadingImg(false);
     }
   };
-
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     const payload = {
