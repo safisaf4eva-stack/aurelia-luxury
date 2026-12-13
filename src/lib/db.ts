@@ -5,7 +5,7 @@ import path from 'path';
 import fs from 'fs';
 import { PRODUCTS_SEED, COLLECTIONS_SEED } from './catalog-seed';
 
-const DATA_DIR = path.join(process.cwd(), 'data');
+const DATA_DIR = process.env.VERCEL ? '/tmp/aurelia-data' : path.join(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'aurelia.db');
 const WASM_PATH = path.join(process.cwd(), 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm');
 
@@ -135,8 +135,11 @@ export async function getDb(): Promise<DbWrapper> {
   if (dbPromise) return dbPromise;
   dbPromise = (async () => {
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-    const SQL = await initSqlJs({
-      locateFile: () => WASM_PATH,
+   const SQL = await initSqlJs({
+      locateFile: (file: string) =>
+        fs.existsSync(WASM_PATH)
+          ? WASM_PATH
+          : `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/${file}`,
     });
     const fileBuf = fs.existsSync(DB_PATH) ? fs.readFileSync(DB_PATH) : null;
     const raw = fileBuf ? new SQL.Database(fileBuf) : new SQL.Database();
