@@ -30,6 +30,8 @@ export interface ProductRow {
 
 export function formatProduct(row: ProductRow) {
   return {
+    export function formatProduct(row: ProductRow) {
+  return {
     ...row,
     is_best_seller: Boolean(row.is_best_seller),
     is_new_arrival: Boolean(row.is_new_arrival),
@@ -38,7 +40,6 @@ export function formatProduct(row: ProductRow) {
   };
 }
 
-class DbWrapper {
 const SYSTEM_BUCKET = 'aurelia-system';
 const REMOTE_DB_KEY = 'aurelia.db';
 let bucketEnsured = false;
