@@ -28,8 +28,6 @@ export interface ProductRow {
   updated_at: string;
 }
 
-export function formatProduct(row: ProductRow) {
-  return {
     export function formatProduct(row: ProductRow) {
   return {
     ...row,
