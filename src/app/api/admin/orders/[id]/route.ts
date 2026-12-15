@@ -52,6 +52,7 @@ export async function PATCH(
         params.id
       );
     }
+  await db.flush();
 
     const updated = db.prepare('SELECT * FROM orders WHERE id = ?').get(params.id);
     const items = db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(params.id);
