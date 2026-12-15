@@ -163,22 +163,30 @@ class DbWrapper {
   }
 }
 
+let sqlPromise: ReturnType<typeof initSqlJs> | null = null;
 let dbPromise: Promise<DbWrapper> | null = null;
 let lastRemoteSync = 0;
 
-export async function getDb(): Promise<DbWrapper> {
-  const now = Date.now();
-  if (dbPromise && (!process.env.VERCEL || !getSupabaseAdmin() || now - lastRemoteSync < 2000)) {
-    return dbPromise;
-  }
-  dbPromise = (async () => {
-    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-    const SQL = await initSqlJs({
+function getSql() {
+  if (!sqlPromise) {
+    sqlPromise = initSqlJs({
       locateFile: (file: string) =>
         fs.existsSync(WASM_PATH)
           ? WASM_PATH
           : `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/${file}`,
     });
+  }
+  return sqlPromise;
+}
+
+export async function getDb(): Promise<DbWrapper> {
+  const now = Date.now();
+  if (dbPromise && (!process.env.VERCEL || !getSupabaseAdmin() || now - lastRemoteSync < 30000)) {
+    return dbPromise;
+  }
+  dbPromise = (async () => {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    const SQL = await getSql();
 
     let fileBuf: Buffer | null = null;
     const supabase = getSupabaseAdmin();
@@ -200,8 +208,10 @@ export async function getDb(): Promise<DbWrapper> {
       fileBuf = fs.readFileSync(DB_PATH);
     }
 
+    const isFresh = !fileBuf;
     const raw = fileBuf ? new SQL.Database(fileBuf) : new SQL.Database();
     const db = new DbWrapper(raw);
+    if (!isFresh) return db;
     db.exec(`
       CREATE TABLE IF NOT EXISTS admins (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
