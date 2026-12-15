@@ -122,6 +122,7 @@ export async function POST(request: NextRequest) {
       }
     });
     tx();
+    await db.flush();
 
     const upiNote = encodeURIComponent(`Order ${orderId}`);
     const upiIntentUrl = `upi://pay?pa=9840607865@apl&pn=AURELIA%20LUXURY&am=${totalInr.toFixed(2)}&cu=INR&tn=${upiNote}`;
