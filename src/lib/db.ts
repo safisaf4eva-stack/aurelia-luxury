@@ -3,6 +3,7 @@ type SqlJsDatabase = any;
 type SqlValue = any;
 import path from 'path';
 import fs from 'fs';
+import { PRODUCTS_SEED, COLLECTIONS_SEED } from './catalog-seed';
 import { getSupabaseAdmin } from './supabase';
 const DATA_DIR = process.env.VERCEL ? '/tmp/aurelia-data' : path.join(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'aurelia.db');
