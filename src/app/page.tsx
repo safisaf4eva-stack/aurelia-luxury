@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Sparkles, ShieldCheck, Truck, MessageCircle, Star, ArrowRight } from 'lucide-react';
 import { getDb, formatProduct, ProductRow } from '@/lib/db';
 import ProductCard from '@/components/ProductCard';
+import HeroSlideshow from '@/components/HeroSlideshow';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,57 +29,13 @@ export default async function HomePage() {
 
   return (
     <div>
-      {/* 1. HERO BANNER */}
-      <section className="bg-emerald-texture" style={{ position: 'relative', overflow: 'hidden', borderBottom: '2px solid #d4af37' }}>
-        <div className="container" style={{ padding: '72px 20px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', alignItems: 'center', gap: 48 }}>
-          <div className="animate-fade-up">
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 14px', border: '1px solid rgba(212,175,55,0.45)', borderRadius: 999, color: '#f3e5ab', fontSize: '0.75rem', letterSpacing: '0.14em', textTransform: 'uppercase', marginBottom: 20 }}>
-              <Sparkles size={14} color="#d4af37" /> Curated 80-Piece Boutique Collection
-            </div>
-            <h1 className="font-serif gold-gradient-text" style={{ fontSize: 'clamp(2.6rem, 5vw, 4.4rem)', fontWeight: 700, lineHeight: 1.08, marginBottom: 16 }}>
-              {heroBanner?.headline || 'AURELIA LUXURY'}
-            </h1>
-            <p className="font-serif" style={{ fontSize: 'clamp(1.35rem, 2.5vw, 1.9rem)', color: '#faf7f0', fontStyle: 'italic', marginBottom: 16 }}>
-              {heroBanner?.subheadline || 'Elegance Is an Art. Wear It Beautifully.'}
-            </p>
-            <p style={{ color: 'rgba(250,247,240,0.82)', fontSize: '0.98rem', maxWidth: 520, marginBottom: 30, lineHeight: 1.75 }}>
-              Where Elegance Meets Timeless Beauty. Discover emerald-inspired heirloom necklaces, handcrafted bridal suites, freshwater pearls, and luminous solitaire silhouettes.
-            </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
-              <Link href={heroBanner?.cta_href || '/shop'} className="btn-gold">
-                {heroBanner?.cta_text || 'SHOP NOW'} <ArrowRight size={16} />
-              </Link>
-              <Link href="/shop?category=Bridal%20sets" className="btn-outline-gold">
-                Bridal Collection
-              </Link>
-            </div>
-          </div>
-
-          {/* Official Logo Showcase */}
-          <div style={{ display: 'flex', justifyContent: 'center' }}>
-            <div style={{
-              position: 'relative',
-              padding: 18,
-              borderRadius: '50%',
-              border: '1px solid rgba(212,175,55,0.45)',
-              background: 'radial-gradient(circle, rgba(212,175,55,0.14) 0%, rgba(2,22,15,0.6) 70%)',
-              boxShadow: '0 30px 70px rgba(0,0,0,0.5)',
-            }}>
-              <img
-                src="/images/aurelia-logo.png"
-                alt="Aurelia Luxury Official Emblem"
-                style={{
-                  width: 'min(340px, 72vw)',
-                  height: 'min(340px, 72vw)',
-                  objectFit: 'cover',
-                  borderRadius: '50%',
-                  border: '2px solid #d4af37',
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* 1. HERO SLIDESHOW & WELCOME OFFER POP-UP */}
+      <HeroSlideshow
+        headline={heroBanner?.headline || 'AURELIA LUXURY'}
+        subheadline={heroBanner?.subheadline || 'Elegance Is an Art. Wear It Beautifully.'}
+        ctaText={heroBanner?.cta_text || 'SHOP NOW'}
+        ctaHref={heroBanner?.cta_href || '/shop'}
+      />
 
       {/* Trust Strip */}
       <section style={{ background: '#042419', borderBottom: '1px solid rgba(212,175,55,0.25)', padding: '18px 0' }}>
