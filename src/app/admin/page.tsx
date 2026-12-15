@@ -211,6 +211,9 @@ export default function AdminDashboardPage() {
         is_best_seller: false, is_new_arrival: false, is_trending: false, is_exclusive: false,
       });
       loadAll();
+    }else {
+      const errData = await res.json().catch(() => ({}));
+      setStatusMsg(errData.error || 'Failed to save product.');
     }
   };
 
