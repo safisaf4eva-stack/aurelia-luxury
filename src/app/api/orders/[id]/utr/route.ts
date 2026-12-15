@@ -37,6 +37,7 @@ export async function POST(
           order_status = 'PAYMENT VERIFICATION PENDING'
       WHERE id = ?
     `).run(utr, params.id);
+  await db.flush();
 
     return NextResponse.json({
       success: true,
