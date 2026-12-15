@@ -30,6 +30,7 @@ export async function POST(request: NextRequest) {
     const info = db
       .prepare('INSERT INTO admins (email, name, password_hash, role) VALUES (?, ?, ?, ?)')
       .run(cleanEmail, cleanName, hash, 'owner');
+    await db.flush();
 
     const token = await signOwnerToken({
       sub: String(info.lastInsertRowid),
