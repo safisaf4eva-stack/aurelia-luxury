@@ -57,6 +57,7 @@ class DbWrapper {
   private raw: SqlJsDatabase;
   private inTx = false;
   private pendingSync: Promise<void> = Promise.resolve();
+  private lastSyncError: string | null = null;
 
   constructor(raw: SqlJsDatabase) {
     this.raw = raw;
@@ -74,19 +75,30 @@ class DbWrapper {
       this.pendingSync = this.pendingSync.then(async () => {
         try {
           await ensureSystemBucket(supabase);
-          await supabase.storage.from(SYSTEM_BUCKET).upload(REMOTE_DB_KEY, buf, {
+          const { error } = await supabase.storage.from(SYSTEM_BUCKET).upload(REMOTE_DB_KEY, buf, {
             upsert: true,
             contentType: 'application/octet-stream',
           });
+          if (error) {
+            console.error('Supabase DB sync upload failed:', error);
+            this.lastSyncError = error.message || 'Upload failed';
+          } else {
+            this.lastSyncError = null;
+          }
         } catch (err) {
           console.error('Supabase DB sync upload failed:', err);
+          this.lastSyncError = err instanceof Error ? err.message : 'Upload failed';
         }
       });
     }
   }
-
   async flush() {
     await this.pendingSync;
+    if (this.lastSyncError) {
+      const msg = this.lastSyncError;
+      this.lastSyncError = null;
+      throw new Error(`Supabase sync error: ${msg}`);
+    }
   }
   exec(sql: string) {
     this.raw.run(sql);
