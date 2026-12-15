@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb, formatProduct, ProductRow } from '@/lib/db';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request: NextRequest) {
   try {
     const db = await getDb();
@@ -49,10 +51,13 @@ export async function GET(request: NextRequest) {
     if (sort === 'newest') orderBy = 'ORDER BY is_new_arrival DESC, id DESC';
 
     const rows = db.prepare(`SELECT * FROM products ${where} ${orderBy}`).all(...params) as ProductRow[];
-    return NextResponse.json({
-      products: rows.map(formatProduct),
-      total: rows.length,
-    });
+    return NextResponse.json(
+      {
+        products: rows.map(formatProduct),
+        total: rows.length,
+      },
+      { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+    );
   } catch (err) {
     console.error('GET /api/products error:', err);
     return NextResponse.json({ error: 'Failed to load products' }, { status: 500 });
