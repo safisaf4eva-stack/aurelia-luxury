@@ -15,7 +15,7 @@ export default function AdminLoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    fetch('/api/admin/status')
+    fetch('/api/admin/status', { cache: 'no-store' })
       .then((r) => r.json())
       .then((d) => {
         if (d.authenticated) {
@@ -43,6 +43,7 @@ export default function AdminLoginPage() {
       });
       const data = await res.json();
       if (!res.ok) {
+        if (res.status === 403) setOwnerExists(true);
         setError(data.error || 'Authentication failed.');
       } else {
         router.push('/admin');
