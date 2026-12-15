@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Sparkles, ShieldCheck, Truck, MessageCircle, Star, ArrowRight } from 'lucide-react';
 import { getDb, formatProduct, ProductRow } from '@/lib/db';
 import ProductCard from '@/components/ProductCard';
-import HeroSlideshow from '@/components/HeroSlideshow';
+import HeroSlideshow from './components/HeroSlideshow';
 
 export const dynamic = 'force-dynamic';
 
