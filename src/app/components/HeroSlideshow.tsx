@@ -4,100 +4,51 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Sparkles, ArrowRight, ChevronLeft, ChevronRight, X, Check, ShoppingBag } from 'lucide-react';
 
+export interface ShowcaseSlide {
+  badge: string;
+  title: string | null;
+  subtitle: string | null;
+  description: string;
+  image: string;
+  imageAlt: string;
+  isRound?: boolean;
+  ctaLabel: string | null;
+  ctaHref: string | null;
+  secondaryLabel: string;
+  secondaryHref: string;
+}
+
+export interface BuyerUpdateItem {
+  buyer: string;
+  product: string;
+  image: string;
+  time: string;
+  href: string;
+}
+
 interface HeroSlideshowProps {
   headline: string;
   subheadline: string;
   ctaText: string;
   ctaHref: string;
+  dynamicSlides?: ShowcaseSlide[];
+  buyerUpdates?: BuyerUpdateItem[];
 }
 
-const SLIDES = [
-  {
-    badge: 'Curated 80-Piece Boutique Collection',
-    title: null as string | null,
-    subtitle: null as string | null,
-    description:
-      'Where Elegance Meets Timeless Beauty. Discover emerald-inspired heirloom necklaces, handcrafted bridal suites, freshwater pearls, and luminous solitaire silhouettes.',
-    image: '/images/aurelia-logo.png',
-    imageAlt: 'Aurelia Luxury Official Emblem',
-    isRound: true,
-    ctaLabel: null as string | null,
-    ctaHref: null as string | null,
-    secondaryLabel: 'Bridal Collection',
-    secondaryHref: '/shop?category=Bridal%20sets',
-  },
-  {
-    badge: 'Royal Bridal Edit 2026',
-    title: 'BRIDAL HEIRLOOMS',
-    subtitle: 'Crafted for Your Grandest Celebrations.',
-    description:
-      'Explore regal kundan chokers, polki bridal sets, and luminous jhumkas designed to shine from mehendi to reception.',
-    image: '/images/products/prod-46.jpg',
-    imageAlt: 'Aurelia Royal Bridal Jewellery Suite',
-    isRound: false,
-    ctaLabel: 'EXPLORE BRIDAL',
-    ctaHref: '/shop?category=Bridal%20sets',
-    secondaryLabel: 'Use Code BRIDAL15',
-    secondaryHref: '/shop?category=Bridal%20sets',
-  },
-  {
-    badge: 'Signature Emerald Collection',
-    title: 'EMERALD & GOLD',
-    subtitle: 'Deep Forest Hues Meets Gilded Craftsmanship.',
-    description:
-      'Handpicked emerald-tone collars, pendant sets, and cocktail rings inspired by timeless royal ateliers.',
-    image: '/images/products/prod-69.jpg',
-    imageAlt: 'Aurelia Emerald Jewellery Collection',
-    isRound: false,
-    ctaLabel: 'SHOP EMERALD',
-    ctaHref: '/shop?category=Emerald%20jewellery',
-    secondaryLabel: 'View Necklaces',
-    secondaryHref: '/shop?category=Necklaces',
-  },
-  {
-    badge: 'Luminous Everyday & Party Edit',
-    title: 'PEARLS & SOLITAIRES',
-    subtitle: 'Effortless Grace, Day to Evening.',
-    description:
-      'Delicate freshwater pearl strands, diamond-look bracelets, and everyday statement rings with complimentary insured delivery above ₹2,999.',
-    image: '/images/products/prod-55.jpg',
-    imageAlt: 'Aurelia Pearl and Diamond-Look Jewellery',
-    isRound: false,
-    ctaLabel: 'SHOP ALL 80 PIECES',
-    ctaHref: '/shop',
-    secondaryLabel: 'Pearl Jewellery',
-    secondaryHref: '/shop?category=Pearl%20jewellery',
-  },
-];
-
-const BUYER_UPDATES = [
+const DEFAULT_BUYERS: BuyerUpdateItem[] = [
   {
     buyer: 'Ananya from Mumbai',
     product: 'Maharani Emerald Polki Bridal Set',
     image: '/images/products/prod-46.jpg',
-    time: 'Just now',
+    time: 'Recently ordered',
     href: '/product/46',
   },
   {
     buyer: 'Rhea from New Delhi',
     product: 'Aarohi Solitaire-Look Ring Edition II',
     image: '/images/products/prod-22.jpg',
-    time: '3 mins ago',
+    time: 'Recently ordered',
     href: '/product/22',
-  },
-  {
-    buyer: 'Meera from Bengaluru',
-    product: 'Panna Emerald-Tone Collar Edition I',
-    image: '/images/products/prod-69.jpg',
-    time: '6 mins ago',
-    href: '/product/69',
-  },
-  {
-    buyer: 'Kavya from Jaipur',
-    product: 'Noorani Freshwater Pearl Drop Set',
-    image: '/images/products/prod-55.jpg',
-    time: '9 mins ago',
-    href: '/product/55',
   },
 ];
 
@@ -106,7 +57,29 @@ export default function HeroSlideshow({
   subheadline,
   ctaText,
   ctaHref,
+  dynamicSlides = [],
+  buyerUpdates = [],
 }: HeroSlideshowProps) {
+  const slides: ShowcaseSlide[] = [
+    {
+      badge: 'Curated Boutique Collection',
+      title: null,
+      subtitle: null,
+      description:
+        'Where Elegance Meets Timeless Beauty. Discover emerald-inspired heirloom necklaces, handcrafted bridal suites, freshwater pearls, and luminous solitaire silhouettes.',
+      image: '/images/aurelia-logo.png',
+      imageAlt: 'Aurelia Luxury Official Emblem',
+      isRound: true,
+      ctaLabel: null,
+      ctaHref: null,
+      secondaryLabel: 'Bridal Collection',
+      secondaryHref: '/shop?category=Bridal%20sets',
+    },
+    ...dynamicSlides,
+  ];
+
+  const buyers = buyerUpdates.length > 0 ? buyerUpdates : DEFAULT_BUYERS;
+
   const [active, setActive] = useState(0);
   const [showPopup, setShowPopup] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -116,10 +89,10 @@ export default function HeroSlideshow({
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setActive((prev) => (prev + 1) % SLIDES.length);
+      setActive((prev) => (prev + 1) % slides.length);
     }, 5000);
     return () => clearInterval(timer);
-  }, []);
+  }, [slides.length]);
 
   useEffect(() => {
     try {
@@ -137,7 +110,7 @@ export default function HeroSlideshow({
     const cycle = setInterval(() => {
       setShowBuyerToast(false);
       setTimeout(() => {
-        setBuyerIdx((prev) => (prev + 1) % BUYER_UPDATES.length);
+        setBuyerIdx((prev) => (prev + 1) % buyers.length);
         setShowBuyerToast(true);
       }, 600);
     }, 8000);
@@ -145,7 +118,7 @@ export default function HeroSlideshow({
       clearTimeout(initial);
       clearInterval(cycle);
     };
-  }, [buyerDismissed]);
+  }, [buyerDismissed, buyers.length]);
 
   const closePopup = () => {
     setShowPopup(false);
@@ -166,8 +139,8 @@ export default function HeroSlideshow({
     }
   };
 
-  const slide = SLIDES[active];
-  const buyer = BUYER_UPDATES[buyerIdx];
+  const slide = slides[active % slides.length];
+  const buyer = buyers[buyerIdx % buyers.length];
 
   return (
     <>
@@ -206,9 +179,9 @@ export default function HeroSlideshow({
             <h1
               className="font-serif gold-gradient-text"
               style={{
-                fontSize: 'clamp(2.6rem, 5vw, 4.4rem)',
+                fontSize: 'clamp(2.4rem, 4.6vw, 4.1rem)',
                 fontWeight: 700,
-                lineHeight: 1.08,
+                lineHeight: 1.1,
                 marginBottom: 16,
               }}
             >
@@ -217,7 +190,7 @@ export default function HeroSlideshow({
             <p
               className="font-serif"
               style={{
-                fontSize: 'clamp(1.35rem, 2.5vw, 1.9rem)',
+                fontSize: 'clamp(1.25rem, 2.3vw, 1.8rem)',
                 color: '#faf7f0',
                 fontStyle: 'italic',
                 marginBottom: 16,
@@ -287,7 +260,7 @@ export default function HeroSlideshow({
           <button
             type="button"
             aria-label="Previous slide"
-            onClick={() => setActive((prev) => (prev - 1 + SLIDES.length) % SLIDES.length)}
+            onClick={() => setActive((prev) => (prev - 1 + slides.length) % slides.length)}
             style={{
               width: 30,
               height: 30,
@@ -305,7 +278,7 @@ export default function HeroSlideshow({
           </button>
 
           <div style={{ display: 'flex', gap: 8 }}>
-            {SLIDES.map((_, idx) => (
+            {slides.map((_, idx) => (
               <button
                 key={idx}
                 type="button"
@@ -327,7 +300,7 @@ export default function HeroSlideshow({
           <button
             type="button"
             aria-label="Next slide"
-            onClick={() => setActive((prev) => (prev + 1) % SLIDES.length)}
+            onClick={() => setActive((prev) => (prev + 1) % slides.length)}
             style={{
               width: 30,
               height: 30,
@@ -465,7 +438,7 @@ export default function HeroSlideshow({
                 <ShoppingBag size={12} /> {buyer.buyer}
               </div>
               <div style={{ color: '#faf7f0', fontWeight: 600 }}>{buyer.product}</div>
-              <div style={{ color: 'rgba(243,229,171,0.75)', fontSize: '0.7rem' }}>Ordered {buyer.time}</div>
+              <div style={{ color: 'rgba(243,229,171,0.75)', fontSize: '0.7rem' }}>{buyer.time}</div>
             </div>
           </Link>
           <button
