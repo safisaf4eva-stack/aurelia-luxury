@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const db = await getDb();
+    const db = await getDb(true);
     const slug = `${name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}-${Date.now().toString().slice(-4)}`;
     const info = db.prepare(`
       INSERT INTO products (
