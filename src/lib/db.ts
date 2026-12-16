@@ -192,9 +192,9 @@ function getSql() {
   return sqlPromise;
 }
 
-export async function getDb(): Promise<DbWrapper> {
+export async function getDb(forceSync = false): Promise<DbWrapper> {
   const now = Date.now();
-  if (dbPromise && (!process.env.VERCEL || !getSupabaseAdmin() || now - lastRemoteSync < 5000)) {
+  if (!forceSync && dbPromise && (!process.env.VERCEL || !getSupabaseAdmin() || now - lastRemoteSync < 5000)) {
     return dbPromise;
   }
   dbPromise = (async () => {
