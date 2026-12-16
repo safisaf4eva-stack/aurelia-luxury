@@ -11,7 +11,7 @@ export async function PATCH(
 
   try {
     const id = Number(params.id);
-    const db = await getDb();
+    const db = await getDb(true);
     const existing = db.prepare('SELECT * FROM products WHERE id = ?').get(id) as ProductRow | undefined;
     if (!existing) {
       return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
@@ -62,7 +62,7 @@ export async function DELETE(
   if ('error' in auth) return auth.error;
 
   const id = Number(params.id);
-  const db = await getDb();
+  const db = await getDb(true);
   const info = db.prepare('DELETE FROM products WHERE id = ?').run(id);
   if (info.changes === 0) {
     return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
