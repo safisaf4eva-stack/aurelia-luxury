@@ -78,6 +78,7 @@ class DbWrapper {
           const { error } = await supabase.storage.from(SYSTEM_BUCKET).upload(REMOTE_DB_KEY, buf, {
             upsert: true,
             contentType: 'application/octet-stream',
+            cacheControl: '0',
           });
           if (error) {
             console.error('Supabase DB sync upload failed:', error);
