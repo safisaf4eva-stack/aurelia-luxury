@@ -6,6 +6,7 @@ import ProductCard from '@/components/ProductCard';
 import HeroSlideshow from './components/HeroSlideshow';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export default async function HomePage() {
   const db = await getDb();
