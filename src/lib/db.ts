@@ -207,21 +207,16 @@ export async function getDb(forceSync = false): Promise<DbWrapper> {
     if (supabase && process.env.VERCEL) {
       try {
         await ensureSystemBucket(supabase);
-        const { data: signed, error: signErr } = await supabase.storage
+        const { data: downloaded, error: dlErr } = await supabase.storage
           .from(SYSTEM_BUCKET)
-          .createSignedUrl(REMOTE_DB_KEY, 60);
-        if (!signErr && signed?.signedUrl) {
+          .download(REMOTE_DB_KEY);
+        if (!dlErr && downloaded) {
           remoteExistsOrUnknown = true;
-          const res = await fetch(`${signed.signedUrl}&t=${Date.now()}`, { cache: 'no-store' });
-          if (res.ok) {
-            fileBuf = Buffer.from(await res.arrayBuffer());
-            fs.writeFileSync(DB_PATH, fileBuf);
-          } else {
-            throw new Error(`Supabase DB download returned ${res.status}`);
-          }
-        } else if (signErr && !/not found|404/i.test(signErr.message || '')) {
+          fileBuf = Buffer.from(await downloaded.arrayBuffer());
+          fs.writeFileSync(DB_PATH, fileBuf);
+        } else if (dlErr && !/not found|404/i.test(dlErr.message || '')) {
           remoteExistsOrUnknown = true;
-          throw new Error(`Supabase signed URL failed: ${signErr.message}`);
+          throw new Error(`Supabase DB download failed: ${dlErr.message}`);
         }
       } catch (err) {
         console.error('Supabase DB sync download failed:', err);
