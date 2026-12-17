@@ -13,7 +13,7 @@ export default async function HomePage() {
   const heroBanner = db.prepare("SELECT * FROM banners WHERE slot = 'hero'").get() as
     | { headline: string; subheadline: string; cta_text: string; cta_href: string }
     | undefined;
-  const collections = db.prepare('SELECT * FROM collections ORDER BY sort_order ASC, id ASC').all() as Array<{
+  const rawCollections = db.prepare('SELECT * FROM collections ORDER BY sort_order ASC, id ASC').all() as Array<{
     id: number;
     slug: string;
     name: string;
@@ -21,6 +21,12 @@ export default async function HomePage() {
     description: string;
     image_url: string;
   }>;
+  const collections = rawCollections.map((col) => {
+    const match = db.prepare(
+      'SELECT image_url FROM products WHERE collection_slug = ? ORDER BY id DESC LIMIT 1'
+    ).get(col.slug) as { image_url?: string } | undefined;
+    return match?.image_url ? { ...col, image_url: match.image_url } : col;
+  });
 
   const bestSellers = (db.prepare('SELECT * FROM products WHERE is_best_seller = 1 ORDER BY id ASC LIMIT 8').all() as ProductRow[]).map(formatProduct);
   const newArrivals = (db.prepare('SELECT * FROM products WHERE is_new_arrival = 1 ORDER BY id DESC LIMIT 8').all() as ProductRow[]).map(formatProduct);
