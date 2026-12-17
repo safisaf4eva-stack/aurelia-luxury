@@ -6,7 +6,7 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
-    const db = await getDb();
+    const db = await getDb(true);
     const idOrSlug = params.id;
     const isNumeric = /^\d+$/.test(idOrSlug);
     const row = isNumeric
