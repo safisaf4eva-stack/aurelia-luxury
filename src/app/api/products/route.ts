@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   try {
-    const db = await getDb();
+    const db = await getDb(true);
     const { searchParams } = new URL(request.url);
     const category = searchParams.get('category')?.trim() || '';
     const collection = searchParams.get('collection')?.trim() || '';
