@@ -1,9 +1,9 @@
 import React from 'react';
 import Link from 'next/link';
-import { Sparkles, ShieldCheck, Truck, MessageCircle, Star, ArrowRight } from 'lucide-react';
+import { Sparkles, ShieldCheck, Truck, MessageCircle, Star } from 'lucide-react';
 import { getDb, formatProduct, ProductRow } from '@/lib/db';
 import ProductCard from '@/components/ProductCard';
-import HeroSlideshow from './components/HeroSlideshow';
+import HeroSlideshow, { ShowcaseSlide, BuyerUpdateItem } from './components/HeroSlideshow';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -28,6 +28,94 @@ export default async function HomePage() {
   const exclusive = (db.prepare('SELECT * FROM products WHERE is_exclusive = 1 ORDER BY id ASC LIMIT 4').all() as ProductRow[]).map(formatProduct);
   const gallery = (db.prepare('SELECT id, name, image_url FROM products ORDER BY id DESC LIMIT 6').all() as Array<{ id: number; name: string; image_url: string }>);
 
+  const latestProducts = (db.prepare('SELECT * FROM products ORDER BY id DESC LIMIT 4').all() as ProductRow[]).map(formatProduct);
+  const classicProducts = (db.prepare('SELECT * FROM products ORDER BY id ASC LIMIT 4').all() as ProductRow[]).map(formatProduct);
+
+  const mixedSlideProducts: Array<{ product: ReturnType<typeof formatProduct>; badge: string }> = [];
+  const seenSlideIds = new Set<number>();
+  const maxPairs = Math.max(latestProducts.length, classicProducts.length);
+  for (let i = 0; i < maxPairs; i++) {
+    const newest = latestProducts[i];
+    if (newest && !seenSlideIds.has(newest.id)) {
+      seenSlideIds.add(newest.id);
+      mixedSlideProducts.push({ product: newest, badge: 'New Arrival' });
+    }
+    const classic = classicProducts[i];
+    if (classic && !seenSlideIds.has(classic.id)) {
+      seenSlideIds.add(classic.id);
+      mixedSlideProducts.push({ product: classic, badge: 'Signature Classic' });
+    }
+  }
+
+  const dynamicSlides: ShowcaseSlide[] = mixedSlideProducts.slice(0, 6).map(({ product, badge }) => ({
+    badge,
+    title: product.name,
+    subtitle: `${product.category} • ₹${product.price_inr.toLocaleString('en-IN')}`,
+    description: product.description || product.material_note || 'Handcrafted luxury jewellery from Aurelia Luxury.',
+    image: product.image_url,
+    imageAlt: product.name,
+    isRound: false,
+    ctaLabel: 'View Piece',
+    ctaHref: `/product/${product.id}`,
+    secondaryLabel: `Shop ${product.category}`,
+    secondaryHref: `/shop?category=${encodeURIComponent(product.category)}`,
+  }));
+
+  const recentOrderRows = db.prepare(`
+    SELECT o.customer_name, o.city, o.created_at, oi.product_id, oi.product_name, oi.product_image
+    FROM orders o
+    JOIN order_items oi ON o.id = oi.order_id
+    ORDER BY o.created_at DESC, oi.id DESC
+    LIMIT 6
+  `).all() as Array<{
+    customer_name: string;
+    city: string;
+    created_at: string;
+    product_id: number;
+    product_name: string;
+    product_image: string;
+  }>;
+
+  const buyerUpdates: BuyerUpdateItem[] = recentOrderRows.map((row) => {
+    const firstName = row.customer_name.trim().split(/\s+/)[0] || 'Patron';
+    const city = row.city?.trim() || 'India';
+    return {
+      buyer: `${firstName} from ${city}`,
+      product: row.product_name,
+      image: row.product_image,
+      time: 'Recent customer order',
+      href: `/product/${row.product_id}`,
+    };
+  });
+
+  if (buyerUpdates.length < 4) {
+    const fallbackBuyers = [
+      { name: 'Ananya', city: 'Mumbai' },
+      { name: 'Rhea', city: 'New Delhi' },
+      { name: 'Meera', city: 'Chennai' },
+      { name: 'Kavya', city: 'Bengaluru' },
+      { name: 'Diya', city: 'Jaipur' },
+      { name: 'Sana', city: 'Hyderabad' },
+    ];
+    const usedHrefs = new Set(buyerUpdates.map((b) => b.href));
+    let idx = 0;
+    for (const { product, badge } of mixedSlideProducts) {
+      if (buyerUpdates.length >= 6) break;
+      const href = `/product/${product.id}`;
+      if (usedHrefs.has(href)) continue;
+      const person = fallbackBuyers[idx % fallbackBuyers.length];
+      idx += 1;
+      usedHrefs.add(href);
+      buyerUpdates.push({
+        buyer: `${person.name} from ${person.city}`,
+        product: product.name,
+        image: product.image_url,
+        time: badge === 'New Arrival' ? 'Trending new arrival' : 'Popular classic piece',
+        href,
+      });
+    }
+  }
+
   return (
     <div>
       {/* 1. HERO SLIDESHOW & WELCOME OFFER POP-UP */}
@@ -36,6 +124,8 @@ export default async function HomePage() {
         subheadline={heroBanner?.subheadline || 'Elegance Is an Art. Wear It Beautifully.'}
         ctaText={heroBanner?.cta_text || 'SHOP NOW'}
         ctaHref={heroBanner?.cta_href || '/shop'}
+        dynamicSlides={dynamicSlides}
+        buyerUpdates={buyerUpdates}
       />
 
       {/* Trust Strip */}
@@ -78,7 +168,7 @@ export default async function HomePage() {
                 className="luxury-card"
                 style={{ position: 'relative', display: 'block', aspectRatio: '3 / 4' }}
               >
-                <img src={col.image_url} alt={col.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <img src={col.image_url} alt={col.name} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 <div style={{
                   position: 'absolute',
                   inset: 0,
@@ -190,7 +280,7 @@ export default async function HomePage() {
                 href={`/product/${item.id}`}
                 style={{ display: 'block', aspectRatio: '1 / 1', overflow: 'hidden', borderRadius: 4, border: '1px solid rgba(212,175,55,0.35)' }}
               >
-                <img src={item.image_url} alt={item.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <img src={item.image_url} alt={item.name} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               </Link>
             ))}
           </div>
