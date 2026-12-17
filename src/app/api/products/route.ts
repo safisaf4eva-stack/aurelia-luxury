@@ -19,11 +19,11 @@ export async function GET(request: NextRequest) {
     const params: unknown[] = [];
 
     if (category && category !== 'All') {
-      conditions.push('category = ?');
+      conditions.push('LOWER(TRIM(category)) = LOWER(TRIM(?))');
       params.push(category);
     }
     if (collection) {
-      conditions.push('collection_slug = ?');
+      conditions.push('LOWER(TRIM(collection_slug)) = LOWER(TRIM(?))');
       params.push(collection);
     }
     if (search) {
