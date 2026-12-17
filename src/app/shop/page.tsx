@@ -39,6 +39,7 @@ function ShopContent() {
   const [sort, setSort] = useState('featured');
   const [maxPrice, setMaxPrice] = useState(30000);
   const [products, setProducts] = useState<Product[]>([]);
+  const [availableCategories, setAvailableCategories] = useState<string[]>(CATEGORIES);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -64,6 +65,9 @@ function ShopContent() {
         const res = await fetch(`/api/products?${qs.toString()}`, { signal: controller.signal });
         const data = await res.json();
         setProducts(data.products || []);
+        if (Array.isArray(data.categories)) {
+          setAvailableCategories(Array.from(new Set([...CATEGORIES, ...data.categories])));
+        }
       } catch {
         // aborted
       } finally {
@@ -155,7 +159,7 @@ function ShopContent() {
 
       {/* Category Pills */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 30, justifyContent: 'center' }}>
-        {CATEGORIES.map((cat) => {
+        {availableCategories.map((cat) => {
           const active = category === cat && !tag && !collection;
           return (
             <button
