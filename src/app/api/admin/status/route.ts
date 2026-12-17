@@ -3,7 +3,7 @@ import { getDb } from '@/lib/db';
 import { getOwnerSession } from '@/lib/auth';
 
 export async function GET() {
-  const db = await getDb();
+  const db = await getDb(true);
   const count = (db.prepare('SELECT COUNT(*) as c FROM admins').get() as { c: number }).c;
   const session = await getOwnerSession();
   return NextResponse.json({
