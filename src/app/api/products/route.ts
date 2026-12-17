@@ -51,9 +51,11 @@ export async function GET(request: NextRequest) {
     if (sort === 'newest') orderBy = 'ORDER BY is_new_arrival DESC, id DESC';
 
     const rows = db.prepare(`SELECT * FROM products ${where} ${orderBy}`).all(...params) as ProductRow[];
+    const catRows = db.prepare("SELECT DISTINCT category FROM products WHERE TRIM(category) != '' ORDER BY category ASC").all() as Array<{ category: string }>;
     return NextResponse.json(
       {
         products: rows.map(formatProduct),
+        categories: catRows.map((c) => c.category),
         total: rows.length,
       },
       { headers: { 'Cache-Control': 'no-store, max-age=0' } }
