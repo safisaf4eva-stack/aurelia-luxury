@@ -207,16 +207,26 @@ export async function getDb(forceSync = false): Promise<DbWrapper> {
     if (supabase && process.env.VERCEL) {
       try {
         await ensureSystemBucket(supabase);
-        const { data: downloaded, error: dlErr } = await supabase.storage
-          .from(SYSTEM_BUCKET)
-          .download(REMOTE_DB_KEY);
-        if (!dlErr && downloaded) {
+       const supaUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim().replace(/\/+$/, '');
+        const supaKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+        const res = await fetch(
+          `${supaUrl}/storage/v1/object/authenticated/${SYSTEM_BUCKET}/${REMOTE_DB_KEY}?v=${Date.now()}`,
+          {
+            cache: 'no-store',
+            headers: {
+              Authorization: `Bearer ${supaKey}`,
+              apikey: supaKey,
+              'Cache-Control': 'no-cache',
+            },
+          }
+        );
+        if (res.ok) {
           remoteExistsOrUnknown = true;
-          fileBuf = Buffer.from(await downloaded.arrayBuffer());
+          fileBuf = Buffer.from(await res.arrayBuffer());
           fs.writeFileSync(DB_PATH, fileBuf);
-        } else if (dlErr && !/not found|404/i.test(dlErr.message || '')) {
+        } else if (res.status !== 404) {
           remoteExistsOrUnknown = true;
-          throw new Error(`Supabase DB download failed: ${dlErr.message}`);
+          throw new Error(`Supabase DB fetch returned ${res.status}`);
         }
       } catch (err) {
         console.error('Supabase DB sync download failed:', err);
