@@ -283,7 +283,7 @@ export default function AdminDashboardPage() {
 
   const orderStats = (reports?.orderStats || {}) as Record<string, number>;
   const categoryBreakdown = (reports?.categoryBreakdown || []) as Array<{ category: string; product_count: number; avg_price_inr: number }>;
-const availableCategories = Array.from(
+  const availableCategories = Array.from(
     new Set([...CATEGORIES, ...products.map((p) => p.category).filter(Boolean)])
   );
   return (
