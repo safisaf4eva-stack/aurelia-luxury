@@ -71,6 +71,7 @@ export default function AdminDashboardPage() {
     is_exclusive: false,
   });
   const [uploadingImg, setUploadingImg] = useState(false);
+  const [customCategory, setCustomCategory] = useState('');
 
   // New Collection Form
   const [colForm, setColForm] = useState({ name: '', subtitle: '', description: '', image_url: '/images/products/prod-01.jpg' });
@@ -185,8 +186,14 @@ export default function AdminDashboardPage() {
   };
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
+    const finalCategory = prodForm.category === '__new__' ? customCategory.trim() : prodForm.category;
+    if (!finalCategory) {
+      setStatusMsg('Please enter a name for the new category.');
+      return;
+    }
     const payload = {
       ...prodForm,
+      category: finalCategory,
       price_inr: Number(prodForm.price_inr),
       stock: Number(prodForm.stock),
     };
@@ -205,6 +212,7 @@ export default function AdminDashboardPage() {
     if (res.ok) {
       setStatusMsg(editingId ? 'Product updated.' : 'New jewellery piece added.');
       setEditingId(null);
+      setCustomCategory('');
       setProdForm({
         name: '', category: 'Necklaces', price_inr: '', description: '',
         material_note: 'Handcrafted artisanal jewellery', image_url: '', stock: '10',
@@ -275,7 +283,9 @@ export default function AdminDashboardPage() {
 
   const orderStats = (reports?.orderStats || {}) as Record<string, number>;
   const categoryBreakdown = (reports?.categoryBreakdown || []) as Array<{ category: string; product_count: number; avg_price_inr: number }>;
-
+const availableCategories = Array.from(
+    new Set([...CATEGORIES, ...products.map((p) => p.category).filter(Boolean)])
+  );
   return (
     <div style={{ background: '#f5f2ea', minHeight: '85vh', paddingBottom: 64 }}>
       {/* Top Owner Bar */}
@@ -403,12 +413,26 @@ export default function AdminDashboardPage() {
               </h2>
               <div className="grid-3" style={{ gap: 12, marginBottom: 12 }}>
                 <input required placeholder="Product Name" value={prodForm.name} onChange={(e) => setProdForm({ ...prodForm, name: e.target.value })} style={fieldStyle} />
-                <select value={prodForm.category} onChange={(e) => setProdForm({ ...prodForm, category: e.target.value })} style={fieldStyle}>
-                  {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-                <input required type="number" placeholder="Price in INR" value={prodForm.price_inr} onChange={(e) => setProdForm({ ...prodForm, price_inr: e.target.value })} style={fieldStyle} />
-              </div>
-
+               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <select
+                    value={prodForm.category}
+                    onChange={(e) => setProdForm({ ...prodForm, category: e.target.value })}
+                    style={fieldStyle}
+                  >
+                    {availableCategories.map((c) => <option key={c} value={c}>{c}</option>)}
+                    <option value="__new__">+ Add New Category...</option>
+                  </select>
+                  {prodForm.category === '__new__' && (
+                    <input
+                      required
+                      type="text"
+                      placeholder="New category name (e.g. Anklets)"
+                      value={customCategory}
+                      onChange={(e) => setCustomCategory(e.target.value)}
+                      style={fieldStyle}
+                    />
+                  )}
+                </div>
               <div className="grid-3" style={{ gap: 12, marginBottom: 12, alignItems: 'center' }}>
                 <input required placeholder="Image URL (or upload below)" value={prodForm.image_url} onChange={(e) => setProdForm({ ...prodForm, image_url: e.target.value })} style={fieldStyle} />
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '9px 12px', background: '#f2ece0', border: '1px solid #d4af37', borderRadius: 2, cursor: 'pointer', fontSize: '0.82rem', fontWeight: 600 }}>
@@ -432,7 +456,7 @@ export default function AdminDashboardPage() {
                   <Plus size={16} /> {editingId ? 'Save Changes' : 'Add Jewellery'}
                 </button>
                 {editingId && (
-                  <button type="button" onClick={() => setEditingId(null)} className="btn-outline-gold" style={{ color: '#042419', borderColor: '#042419' }}>
+                  <button type="button" onClick={() => { setEditingId(null); setCustomCategory(''); }} className="btn-outline-gold" style={{ color: '#042419', borderColor: '#042419' }}>
                     Cancel Edit
                   </button>
                 )}
